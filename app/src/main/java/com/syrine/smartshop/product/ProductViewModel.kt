@@ -27,19 +27,29 @@ class ProductViewModel(
     private var listener: ListenerRegistration? = null
 
     init {
-        // Start listening to updates
         listener = repo.listenProducts { list ->
             _products.value = list
         }
     }
 
-    fun addProduct(name: String, description: String, price: Double, imageUrl: String) {
+    fun addProduct(
+        name: String,
+        description: String,
+        price: Double,
+        quantity: Int,
+        imageUrl: String
+    ) {
         viewModelScope.launch {
             try {
                 _state.value = ProductState.Loading
-                val product = Product(name = name, description = description, price = price, imageUrl = imageUrl)
+                val product = Product(
+                    name = name,
+                    description = description,
+                    price = price,
+                    quantity = quantity,
+                    imageUrl = imageUrl
+                )
                 val id = repo.addProduct(product)
-                // update the product with id field (optional)
                 repo.updateProduct(id, mapOf("id" to id))
                 _state.value = ProductState.Success
             } catch (e: Exception) {
@@ -48,7 +58,14 @@ class ProductViewModel(
         }
     }
 
-    fun updateProduct(id: String, name: String, description: String, price: Double, imageUrl: String) {
+    fun updateProduct(
+        id: String,
+        name: String,
+        description: String,
+        price: Double,
+        quantity: Int,
+        imageUrl: String
+    ) {
         viewModelScope.launch {
             try {
                 _state.value = ProductState.Loading
@@ -56,6 +73,7 @@ class ProductViewModel(
                     "name" to name,
                     "description" to description,
                     "price" to price,
+                    "quantity" to quantity,
                     "imageUrl" to imageUrl
                 )
                 repo.updateProduct(id, updated)
@@ -82,4 +100,23 @@ class ProductViewModel(
         super.onCleared()
         listener?.remove()
     }
+    fun decreaseStockAfterOrder(cartItems: List<com.syrine.smartshop.cart.CartItem>) {
+        viewModelScope.launch {
+            try {
+                _state.value = ProductState.Loading
+
+                cartItems.forEach { item ->
+                    repo.decreaseProductQuantity(
+                        productId = item.product.id,
+                        quantityToRemove = item.quantity
+                    )
+                }
+
+                _state.value = ProductState.Success
+            } catch (e: Exception) {
+                _state.value = ProductState.Error(e.message ?: "Stock update failed")
+            }
+        }
+    }
+
 }

@@ -14,7 +14,8 @@ import com.syrine.smartshop.cart.CartViewModel
 
 @Composable
 fun CartScreen(
-    viewModel: CartViewModel = viewModel(),
+    viewModel: CartViewModel,
+    productViewModel: com.syrine.smartshop.product.ProductViewModel = viewModel(),
     onOrderSuccess: () -> Unit
 ) {
     val items by viewModel.cartItems.collectAsState()
@@ -52,6 +53,7 @@ fun CartScreen(
 
             Button(
                 onClick = {
+                    productViewModel.decreaseStockAfterOrder(items)
                     showSuccessDialog = true
                 },
                 modifier = Modifier.fillMaxWidth()

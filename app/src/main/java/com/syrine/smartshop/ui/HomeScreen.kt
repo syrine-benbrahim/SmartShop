@@ -16,16 +16,20 @@ import com.syrine.smartshop.cart.CartViewModel
 import com.syrine.smartshop.product.Product
 import com.syrine.smartshop.product.ProductState
 import com.syrine.smartshop.product.ProductViewModel
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun HomeScreen(
     navController: NavController,
     productViewModel: ProductViewModel = viewModel(),
-    cartViewModel: CartViewModel  // ✅ ENLEVER = viewModel() - maintenant c'est passé en paramètre
+    cartViewModel: CartViewModel
 ) {
     val products by productViewModel.products.collectAsState()
     val state by productViewModel.state.collectAsState()
-    val cartItems by cartViewModel.cartItems.collectAsState()  // ✅ Observer le panier
+    val cartItems by cartViewModel.cartItems.collectAsState()
 
     var editingProduct by remember { mutableStateOf<Product?>(null) }
     var showEditDialog by remember { mutableStateOf(false) }
@@ -36,7 +40,7 @@ fun HomeScreen(
             .padding(12.dp)
     ) {
 
-        // 📦 Product list
+        // 📦 LISTE DES PRODUITS
         if (products.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -44,7 +48,7 @@ fun HomeScreen(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                Text("No products yet")
+                Text("Aucun produit disponible")
             }
         } else {
             LazyColumn(modifier = Modifier.weight(1f)) {
@@ -60,6 +64,8 @@ fun HomeScreen(
                                 .fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+
+                            // 🖼 Image
                             Image(
                                 painter = rememberAsyncImagePainter(product.imageUrl),
                                 contentDescription = null,
@@ -68,31 +74,36 @@ fun HomeScreen(
 
                             Spacer(modifier = Modifier.width(12.dp))
 
+                            // 📄 Infos produit
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = product.name,
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text("${product.price} DT")
+                                Text(
+                                    text = "Stock : ${product.quantity}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
 
+                            // 🎛 Actions
                             Column(
                                 horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                // 🛒 Add to cart
+
+                                // 🛒 Ajouter au panier
                                 Button(
+                                    enabled = product.quantity > 0,
                                     onClick = {
                                         cartViewModel.addToCart(product)
-                                        // ✅ Optionnel: afficher un message de confirmation
                                     }
                                 ) {
-                                    Text("Ajouter")
+                                    Text(if (product.quantity > 0) "Ajouter" else "Rupture")
                                 }
 
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
+                                Row {
                                     TextButton(onClick = {
                                         editingProduct = product
                                         showEditDialog = true
@@ -113,38 +124,37 @@ fun HomeScreen(
             }
         }
 
-        // ⚙️ Status messages
+        // ⚠️ ETAT
         when (state) {
-            is ProductState.Loading -> Text("Loading...")
+            is ProductState.Loading -> Text("Chargement...")
             is ProductState.Error ->
-                Text("Error: ${(state as ProductState.Error).message}")
+                Text("Erreur : ${(state as ProductState.Error).message}")
             else -> {}
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // 🔝 Bottom buttons
+        // 🔘 BOUTONS BAS
         Row(modifier = Modifier.fillMaxWidth()) {
             Button(
                 onClick = { navController.navigate("addProduct") },
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Add product")
+                Text("Ajouter produit")
             }
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
             Button(
                 onClick = { navController.navigate("cart") },
                 modifier = Modifier.weight(1f)
             ) {
-                // ✅ Afficher le nombre d'articles dans le panier
-                Text("Voir le panier (${cartItems.size})")
+                Text("Panier (${cartItems.size})")
             }
         }
     }
 
-    // ✏️ Edit dialog
+    // ✏️ DIALOG EDIT
     if (showEditDialog && editingProduct != null) {
         EditProductDialog(
             product = editingProduct!!,
@@ -152,12 +162,13 @@ fun HomeScreen(
                 showEditDialog = false
                 editingProduct = null
             },
-            onSave = { id, name, description, price, imageUrl ->
+            onSave = { id, name, description, price, quantity, imageUrl ->
                 productViewModel.updateProduct(
                     id,
                     name,
                     description,
                     price,
+                    quantity,
                     imageUrl
                 )
                 showEditDialog = false
@@ -166,7 +177,6 @@ fun HomeScreen(
         )
     }
 }
-
 @Composable
 fun EditProductDialog(
     product: Product,
@@ -176,62 +186,66 @@ fun EditProductDialog(
         name: String,
         description: String,
         price: Double,
+        quantity: Int,
         imageUrl: String
     ) -> Unit
 ) {
     var name by remember { mutableStateOf(product.name) }
     var description by remember { mutableStateOf(product.description) }
     var priceText by remember { mutableStateOf(product.price.toString()) }
+    var quantityText by remember { mutableStateOf(product.quantity.toString()) }
     var imageUrl by remember { mutableStateOf(product.imageUrl) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Edit product") },
         text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Name") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text("Description") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 OutlinedTextField(
                     value = priceText,
                     onValueChange = { priceText = it },
                     label = { Text("Price") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = quantityText,
+                    onValueChange = { quantityText = it },
+                    label = { Text("Quantity") },
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 OutlinedTextField(
                     value = imageUrl,
                     onValueChange = { imageUrl = it },
                     label = { Text("Image URL") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val price = priceText.toDoubleOrNull() ?: 0.0
                 onSave(
                     product.id,
                     name.trim(),
                     description.trim(),
-                    price,
+                    priceText.toDoubleOrNull() ?: 0.0,
+                    quantityText.toIntOrNull() ?: 0,
                     imageUrl.trim()
                 )
             }) {

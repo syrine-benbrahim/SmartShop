@@ -39,4 +39,24 @@ class ProductRepository(
             }
         }
     }
+    suspend fun decreaseProductQuantity(
+        productId: String,
+        quantityToRemove: Int
+    ) {
+        val docRef = collection.document(productId)
+
+        db.runTransaction { transaction ->
+            val snapshot = transaction.get(docRef)
+            val currentQuantity = snapshot.getLong("quantity") ?: 0L
+
+            val newQuantity = currentQuantity - quantityToRemove
+
+            if (newQuantity < 0) {
+                throw Exception("Stock insuffisant")
+            }
+
+            transaction.update(docRef, "quantity", newQuantity)
+        }.await()
+    }
+
 }

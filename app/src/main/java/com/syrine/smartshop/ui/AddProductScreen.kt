@@ -20,6 +20,7 @@ fun AddProductScreen(
     var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var priceText by remember { mutableStateOf("") }
+    var quantityText by remember { mutableStateOf("") }   // ✅
     var imageUrl by remember { mutableStateOf("") }
 
     val state by viewModel.state.collectAsState()
@@ -30,41 +31,45 @@ fun AddProductScreen(
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(value = priceText, onValueChange = { priceText = it }, label = { Text("Price") }, modifier = Modifier.fillMaxWidth())
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(value = imageUrl, onValueChange = { imageUrl = it }, label = { Text("Image URL (paste a Google image URL or any link)") }, modifier = Modifier.fillMaxWidth())
-        Spacer(modifier = Modifier.height(8.dp))
 
-        // Preview image if URL entered
-        if (imageUrl.isNotBlank()) {
-            Image(
-                painter = rememberAsyncImagePainter(imageUrl),
-                contentDescription = null,
-                modifier = Modifier
-                    .height(140.dp)
-                    .fillMaxWidth()
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-        }
+        OutlinedTextField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
 
-        Button(onClick = {
-            val price = priceText.toDoubleOrNull() ?: 0.0
-            viewModel.addProduct(name.trim(), description.trim(), price, imageUrl.trim())
-        }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(description, { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+
+        OutlinedTextField(priceText, { priceText = it }, label = { Text("Price") }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+
+        OutlinedTextField(quantityText, { quantityText = it }, label = { Text("Quantity (stock)") }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+
+        OutlinedTextField(imageUrl, { imageUrl = it }, label = { Text("Image URL") }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+
+        Button(
+            onClick = {
+                val price = priceText.toDoubleOrNull() ?: 0.0
+                val quantity = quantityText.toIntOrNull() ?: 0
+
+                viewModel.addProduct(
+                    name.trim(),
+                    description.trim(),
+                    price,
+                    quantity,
+                    imageUrl.trim()
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Text("Add Product")
         }
-
-        Spacer(modifier = Modifier.height(8.dp))
 
         when (state) {
             is ProductState.Loading -> Text("Processing...")
             is ProductState.Success -> {
                 Text("Done")
-                LaunchedEffect(Unit) { onDone() } // go back to home
+                LaunchedEffect(Unit) { onDone() }
             }
             is ProductState.Error -> Text((state as ProductState.Error).message)
             else -> {}
